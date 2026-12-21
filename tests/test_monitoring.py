@@ -102,7 +102,7 @@ def test_init_is_filtered_and_uses_the_connection_ip():
     alice, bob = _browser(False, ["team_alpha"]), _browser(False, ["team_beta"])
     alice.open()
     bob.open()
-    assert _messages(alice, "init") == [{"type": "init", "workers": {}}]
+    assert _messages(alice, "init") == [{"type": "init", "workers": {}, "no_team": False}]
     assert list(_messages(bob, "init")[0]["workers"]) == ["w-beta"]
 
 
@@ -111,6 +111,7 @@ def test_user_without_mapped_group_sees_nothing():
     nobody = _browser(False, ["unmapped_team"])
     nobody.open()
     assert _messages(nobody, "init")[0]["workers"] == {}
+    assert _messages(nobody, "init")[0]["no_team"] is True  # "ask an admin", not "no worker is reporting"
 
 
 def test_agent_disconnect_removes_worker():

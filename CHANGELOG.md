@@ -2,6 +2,20 @@
 
 Each release says where to upgrade (**Hub**, **workers**, or both) and whether a restart is needed. Upgrade with `sudo jupyterhub-pilot upgrade` on each machine (Admin guide → Upgrading).
 
+## 0.8.3 (unreleased)
+
+**Upgrade: Hub.** Hub restart needed. Workers: optional (only the new Python minimum).
+
+**Python 3.11 or newer is now needed** (was 3.9). The newest releases of nearly every dependency need 3.11+, so on 3.9 and 3.10 pip had been installing year-old versions. Ubuntu 24.04 and 26.04 already have 3.12 or newer. Amazon Linux 2023's system Python is 3.9: use `python3.11` there.
+
+Fixes from the 0.8.0 cluster test:
+- **`upgrade` could reinstall the old version right after a release** and print `hub: 0.8.0 → 0.8.0`. pip no longer uses its cache, and an upgrade that finds nothing new says so, changes nothing and does not restart the Hub. On the Hub it still checks the workers' versions.
+- **Limits and Secrets pages: reloading the page after a save sent the form again.** A save now reloads the page, and the "saved" banner shows once.
+- **Limits page: a memory limit above the worker's RAM** is saved with a note that the worker runs out of memory before the limit can act.
+- **Monitoring page for a user in no team** said "No worker is reporting". It now says "You are not in a team yet" and to ask an admin.
+- Packaging: the licence is now given as `MIT` (SPDX), as setuptools will require from February 2027.
+- Docs: `config.json` goes on each worker, with a cloud model's API key as a team secret rather than in the file. `docs/ARCHITECTURE.md` rewritten for how it works now.
+
 ## 0.8.2 (2026-11-21)
 
 **Upgrade: not needed.** No code changes; this release updates the package details on PyPI.

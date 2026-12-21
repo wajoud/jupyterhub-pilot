@@ -266,7 +266,9 @@ class BrowserWebSocketHandler(BaseHandler, WebSocketHandler):
         # Always send init (even empty) so the page can show "no workers".
         visible = {h: self.view(s) for h, s in _WORKER_SNAPSHOTS.items() if self.can_see(s)}
         try:
-            self.write_message(json.dumps({"type": "init", "workers": visible}))
+            # no_team: not in any group with a worker, so "ask an admin" instead of "no worker is reporting".
+            no_team = self._allowed_ips == set()
+            self.write_message(json.dumps({"type": "init", "workers": visible, "no_team": no_team}))
         except Exception:  # noqa: BLE001
             pass
 

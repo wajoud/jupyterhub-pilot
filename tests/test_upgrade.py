@@ -70,6 +70,22 @@ def test_pip_failure_stops_before_any_change(monkeypatch):
         assert upgrade.main([]) == 1
     assert run.call_count == 1
     assert "jupyterhub-pilot[worker,ai]" in run.call_args.args[0]
+    assert "--no-cache-dir" in run.call_args.args[0]
+
+
+def test_same_version_changes_nothing(monkeypatch, tmp_path, capsys):
+    from jupyterhub_pilot import __version__
+
+    monkeypatch.setattr(upgrade, "detect_role", lambda: "hub")
+    monkeypatch.setattr(upgrade, "VERSION_FILE", str(tmp_path / "version"))
+    (tmp_path / "version").write_text(__version__ + "\n")
+    monkeypatch.setattr(upgrade, "run_steps", lambda *a: pytest.fail("steps must not run"))
+    monkeypatch.setattr(upgrade, "worker_versions", lambda d: {"team_a": "0.5.1"})
+    with patch.object(upgrade.subprocess, "run") as run:
+        assert upgrade.migrate(yes=True) == 0
+    run.assert_not_called()  # no Hub restart
+    out = capsys.readouterr().out
+    assert "already on" in out and "team_a" in out
 
 
 def test_hub_restart_needs_confirmation(monkeypatch, tmp_path):

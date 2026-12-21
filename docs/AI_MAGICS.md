@@ -146,9 +146,16 @@ With `--diff`:
 
 ---
 
-## LLM Backend Configuration (`~/.jupyterhub-pilot/config.json`)
+## LLM Backend Configuration (`config.json`)
 
-The extension looks for its configuration on the Worker EC2 at `~/.jupyterhub-pilot/config.json`. 
+The magics and the code suggestions read the first of these files that exists, on the machine where the notebook runs:
+
+1. `~/.jupyterhub-pilot/config.json`: one user's own choice.
+2. `/etc/jupyterhub-pilot/config.json`: everyone on that machine.
+
+**On a cluster, put the file on each worker** at `/etc/jupyterhub-pilot/config.json`, not on the Hub: notebooks run on the workers. A worker added later needs its own copy.
+
+**Leave `api_key` out of the file on a cluster.** Every user can read it there. Store the key as a team secret on the **Secrets** page instead (needs Vault), named the way the provider expects: `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY` and so on. Each member's server gets it as an environment variable at its next start. `api_key` in the file is for a laptop.
 
 ```json
 {

@@ -24,14 +24,15 @@ sudo pip3 install --no-cache-dir --break-system-packages --ignore-installed "jup
 - **Fixed in 0.8.1 and seen working on the cluster:** grey suggestions hidden by jupysql's SQL colouring; Limits and Secrets pages showing "not reporting" / "stopped"; the invisible × on the Secrets page in dark mode.
 - **Not run:** the "old limit" mark (B6), team limits (B7), bad values and 403s (B8), narrow window (B9), ▲ note, delete, read-only policy, Vault off (G3–G6), no-model and off-switch and `/lab` (H4–H6), upgrade from 0.7.0 (A1, A2), GPU (D: AWS quota request for 4 G-instance vCPUs still open), part E.
 
-#### After 0.8.1 (found in this test, not fixed yet)
+#### After 0.8.1 (found in this test; fixed in 0.8.3 unless open)
 
-- [ ] **`upgrade` can reinstall the old version right after a release** and print `hub: 0.8.0 → 0.8.0` as if all were well (pip's cached package list, about 10 minutes). Add `--no-cache-dir` to the pip call in `upgrade.py`, and say "already on the newest version PyPI offers" when nothing changed.
-- [ ] **Limits and Secrets pages: the browser's reload re-sends the last save** (the "saved" banner comes back). Redirect after a save.
-- [ ] **Limits page accepts a memory limit above the worker's RAM** (4G on a 3.7 GB worker) without a word. Warn, do not refuse.
-- [ ] **Monitoring page for a user in no team** says "No worker is reporting". Say "You are not in a team yet: ask an admin".
+- [x] **`upgrade` can reinstall the old version right after a release** and print `hub: 0.8.0 → 0.8.0` as if all were well (pip's cached package list, about 10 minutes). Add `--no-cache-dir` to the pip call in `upgrade.py`, and say "already on the newest version PyPI offers" when nothing changed.
+- [x] **Limits and Secrets pages: the browser's reload re-sends the last save** (the "saved" banner comes back). Redirect after a save.
+- [x] **Limits page accepts a memory limit above the worker's RAM** (4G on a 3.7 GB worker) without a word. Warn, do not refuse.
+  - 2026-12-21: fixed in 0.8.3, unit-tested only. Check on the next cluster test with the other items above.
+- [x] **Monitoring page for a user in no team** says "No worker is reporting". Say "You are not in a team yet: ask an admin".
 - [ ] `docs/images/autocomplete.png` is from a laptop with a stand-in model. Replace with one from a cluster.
-- [ ] Docs: `config.json` for a cloud model goes on **each worker** (`/etc/jupyterhub-pilot/config.json`), with the key as a team secret (`OPENROUTER_API_KEY` etc.), not in the file.
+- [x] Docs: `config.json` for a cloud model goes on **each worker** (`/etc/jupyterhub-pilot/config.json`), with the key as a team secret (`OPENROUTER_API_KEY` etc.), not in the file.
 - [ ] The `v0.8.0` tag and GitHub release were never made (0.8.1 replaced it the same day).
 
 ### A. Upgrade the 0.7.0 cluster (must) — about 20 minutes
@@ -202,7 +203,7 @@ Amazon Linux 2023 (default user `ec2-user`) is handled by the same scripts as Ub
 
 - [ ] Run `install-hub` and `install-worker` on fresh AL2023 instances.
 - [ ] Check that `dnf install nodejs npm` provides `npm`; if not, use `nodejs-npm`.
-- [ ] Check that pip on the system Python 3.9 resolves working versions of JupyterHub 5, oauthenticator, notebook and the `[ai]` extra. If not, switch the scripts to `python3.11`.
+- [ ] AL2023's system Python is 3.9, below the 3.11 minimum (from 0.8.3): install with `dnf install python3.11 python3.11-pip` and `python3.11 -m pip`, and check the scripts use that Python.
 - [ ] Check that the Vault RPM repo installs, or that the script skips it cleanly.
 - [ ] Spawn a server: the user is created with `useradd`, SSH key login works for the new user, and the `systemd-run --user` cgroup memory/CPU limits apply.
 - [ ] The metrics agent service starts and shows up on `/hub/monitoring`.

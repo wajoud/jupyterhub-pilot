@@ -38,6 +38,16 @@ class MockBaseHandler:
         self.status_code = None
         self.finished_content = None
         self.redirect_url = None
+        self.cookies = {}  # stands in for the browser's cookies (signed ones included)
+
+    def set_secure_cookie(self, name, value, **kwargs):
+        self.cookies[name] = value.encode() if isinstance(value, str) else value
+
+    def get_secure_cookie(self, name, **kwargs):
+        return self.cookies.get(name)
+
+    def clear_cookie(self, name, **kwargs):
+        self.cookies.pop(name, None)
 
     def redirect(self, url):
         self.redirect_url = url
