@@ -212,6 +212,14 @@
     </p>
   </section>
 
+  <section class="card" id="no-team" hidden>
+    <h2 style="font-size:15px">You are not in a team yet</h2>
+    <p style="color:var(--text-2);margin-top:6px">
+      Ask an admin to add you to a team in <b>Admin → Groups</b>. Then your team's worker shows here
+      and you can start your server.
+    </p>
+  </section>
+
   <section id="workers" aria-label="Workers"></section>
 
   <section class="card" id="history" aria-labelledby="history-h">
@@ -366,6 +374,7 @@ function drawChart(box, cfg) {
 
 // ── Worker cards ─────────────────────────────────────────────────────────────
 const workers = {};          // hostname -> card state
+let noTeam = false;          // set by the init message: this user is in no group with a worker
 const LIVE_SAMPLES = 150;    // 5 minutes at one sample every 2 s
 
 // Card title: the team(s) this worker serves when the Hub knows them, else the hostname.
@@ -573,7 +582,8 @@ function updateTotals() {
   const snaps = all.map(([, w]) => w.snap);
   const n = snaps.length;
   const users = all.flatMap(([host, w]) => (w.snap.users || []).map(u => ({ u, s: w.snap, where: labelOf(host, w.snap) })));
-  byId('no-workers').hidden = n > 0;
+  byId('no-workers').hidden = n > 0 || noTeam;
+  byId('no-team').hidden = !noTeam;
   byId('t-workers').textContent = n;
   const cores = snaps.reduce((a, s) => a + s.cpu.core_count, 0);
   const usedCores = snaps.reduce((a, s) => a + s.cpu.percent / 100 * s.cpu.core_count, 0);
@@ -771,6 +781,7 @@ function connect() {
     let msg;
     try { msg = JSON.parse(ev.data); } catch { return; }
     if (msg.type === 'init') {
+      noTeam = !!msg.no_team;
       for (const [host, snap] of Object.entries(msg.workers)) updateCard(host, snap);
       updateTotals();
     } else if (msg.type === 'snapshot') {

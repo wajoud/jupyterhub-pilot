@@ -16,6 +16,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from jupyterhub.handlers import BaseHandler
 from tornado import web
 
+from jupyterhub_pilot.limits import pop_saved, redirect_saved
 from jupyterhub_pilot.vault_client import ENV_NAME_RE, VaultClient, VaultError, secret_path
 
 Stored = Dict[str, Tuple[List[str], str]]  # name -> (variable names, time of the last change)
@@ -148,7 +149,7 @@ class SecretsPageHandler(BaseHandler):
     @web.authenticated
     async def get(self) -> None:
         self._require_admin()
-        await self._render()
+        await self._render(message=pop_saved(self))
 
     @web.authenticated
     async def post(self) -> None:
@@ -180,4 +181,4 @@ class SecretsPageHandler(BaseHandler):
             return await refuse(str(exc))
         who = f"Team {target}" if scope == "team" else target
         self.log.info("Secrets page: %s %s %s for %s", self.current_user.name, "deleted" if value is None else "set", name, who)
-        await self._render(message=f"{who}: {name} {'deleted' if value is None else 'saved'}. Applies on the next server start.")
+        redirect_saved(self, f"{who}: {name} {'deleted' if value is None else 'saved'}. Applies on the next server start.")

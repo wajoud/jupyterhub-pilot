@@ -68,9 +68,12 @@ async def test_spawner_uses_user_then_team_then_default(store, monkeypatch):
     assert (inst._memory_max, inst._cpu_quota) == ("3G", "300%")
 
 
+WORKER = {"w1": {"ip": "10.0.1.5", "cpu": {"core_count": 2}, "memory": {"total_mb": 3788}, "users": []}}  # 3.7 GB
+
+
 def _handler(store, admin=True, **form):
     h = limits.LimitsPageHandler()
-    h.initialize(store, worker_ip_for_group={"team_alpha": "10.0.1.5"}.get)
+    h.initialize(store, worker_ip_for_group={"team_alpha": "10.0.1.5"}.get, snapshots=lambda: WORKER)
     h._hub_users = lambda: [("bob", {"team_alpha": {"memory_max": "3G"}})]
     h._hub_groups = lambda: [("team_alpha", {"memory_max": "3G"}, 1)]
     h._save_team = MagicMock(return_value=True)
@@ -87,6 +90,37 @@ async def test_page_saves_valid_limits(store):
     h = _handler(store, username="bob", memory_max="2G", cpu_quota="")
     await limits.LimitsPageHandler.post.__wrapped__(h)
     assert store.get_user_limits("bob") == {"memory_max": "2G", "cpu_quota": None, "terminals_off": 0}
+
+
+@pytest.mark.anyio
+async def test_page_redirects_after_a_save_and_shows_the_banner_once(store):
+    h = _handler(store, username="bob", memory_max="2G")
+    await limits.LimitsPageHandler.post.__wrapped__(h)
+    h.render_template.assert_not_called()
+    assert h.redirect_url == h.request.path
+    await limits.LimitsPageHandler.get.__wrapped__(h)
+    message = h.render_template.call_args.kwargs["message"]
+    assert "bob: saved" in message and "Note" not in message
+    await limits.LimitsPageHandler.get.__wrapped__(h)  # a reload
+    assert h.render_template.call_args.kwargs["message"] == ""
+
+
+@pytest.mark.parametrize("form", [
+    {"username": "bob", "memory_max": "4G"},
+    {"action": "team", "team": "team_alpha", "memory_max": "4G"},
+])
+@pytest.mark.anyio
+async def test_page_warns_but_saves_a_limit_above_the_workers_ram(store, form):
+    h = _handler(store, **form)
+    await limits.LimitsPageHandler.post.__wrapped__(h)
+    assert h.redirect_url  # saved, not refused
+    assert "more than the worker's 3.7 GB" in h.cookies[limits._SAVED].decode()
+
+
+def test_no_ram_warning_without_a_reporting_worker():
+    assert limits.ram_warning("64G", "10.0.9.9", WORKER) == ""
+    assert limits.ram_warning("64G", None, WORKER) == ""
+    assert limits.ram_warning(None, "10.0.1.5", WORKER) == ""
 
 
 @pytest.mark.anyio

@@ -41,7 +41,10 @@ def _handler(vault, admin=True, enabled=True, **form):
 
 
 async def _post(h):
+    """POST, then the GET the browser makes after a save's redirect; what the page shows."""
     await secrets_page.SecretsPageHandler.post.__wrapped__(h)
+    if h.redirect_url:
+        await secrets_page.SecretsPageHandler.get.__wrapped__(h)
     return h.render_template.call_args.kwargs
 
 
@@ -52,6 +55,19 @@ async def test_page_adds_a_variable_and_keeps_the_others():
     assert vault.stored["bob"] == {"OLD": "1", "API_KEY": "s3cret"}
     assert shown["users"][0]["keys"] == ["API_KEY", "OLD"]
     assert "s3cret" not in repr(shown)  # names only, in the page and in the message
+    assert "API_KEY saved" in shown["message"]
+
+
+@pytest.mark.anyio
+async def test_page_redirects_after_a_save_and_shows_the_banner_once():
+    h = _handler(FakeVault(), target="bob", name="API_KEY", value="s3cret")
+    await secrets_page.SecretsPageHandler.post.__wrapped__(h)
+    h.render_template.assert_not_called()  # nothing for the browser's reload to send again
+    assert h.redirect_url == h.request.path
+    await secrets_page.SecretsPageHandler.get.__wrapped__(h)
+    assert "saved" in h.render_template.call_args.kwargs["message"]
+    await secrets_page.SecretsPageHandler.get.__wrapped__(h)  # a reload
+    assert h.render_template.call_args.kwargs["message"] == ""
 
 
 @pytest.mark.anyio

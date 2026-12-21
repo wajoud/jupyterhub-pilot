@@ -170,6 +170,12 @@ def worker_versions(config_dir: str) -> Dict[str, str]:
     return out
 
 
+def _warn_behind_workers(version: str, config_dir: str) -> None:
+    for team, v in worker_versions(config_dir).items():
+        if v != version:
+            print(f"  ⚠️  worker for {team}: {v}. Run `sudo jupyterhub-pilot upgrade` there too.")
+
+
 def migrate(yes: bool) -> int:
     """Runs with the new code (after pip): apply steps, record version, restart."""
     from jupyterhub_pilot import __version__
@@ -180,6 +186,12 @@ def migrate(yes: bool) -> int:
         print("❌ Neither a Hub nor a worker install found here. Run install-hub or install-worker first.")
         return 1
     old = read_version()
+    if old == __version__:
+        # Nothing new was installed: no steps, no restart. The Hub still checks its workers.
+        print(f"{role}: already on {__version__}, the newest version pip found. Nothing changed.")
+        if role == "hub":
+            _warn_behind_workers(__version__, CONFIG_DIR)
+        return 0
     print(f"{role}: {old if old != '0' else 'before 0.6.0'} → {__version__}")
     for msg in run_steps(role, old, CONFIG_DIR):
         print(f"  ✓ {msg}")
@@ -190,9 +202,7 @@ def migrate(yes: bool) -> int:
         print("  ✓ metrics agent restarted. Running notebook servers keep the old code until their next start.")
         return 0
 
-    behind = {t: v for t, v in worker_versions(CONFIG_DIR).items() if v != __version__}
-    for team, v in behind.items():
-        print(f"  ⚠️  worker for {team}: {v}. Run `sudo jupyterhub-pilot upgrade` there too.")
+    _warn_behind_workers(__version__, CONFIG_DIR)
     if not yes:
         answer = input("Restart the Hub now? This stops every user's running server. [y/N] ")
         if answer.strip().lower() not in ("y", "yes"):
@@ -219,8 +229,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("❌ Neither a Hub nor a worker install found here. Run install-hub or install-worker first.")
         return 1
     if not args.no_pip:
-        pip = [sys.executable, "-m", "pip", "install", "--break-system-packages", "--ignore-installed",
-               "-U", f"jupyterhub-pilot[{PIP_EXTRAS[role]}]"]
+        # --no-cache-dir: pip's cached package list can hide a release for about 10 minutes.
+        pip = [sys.executable, "-m", "pip", "install", "--no-cache-dir", "--break-system-packages",
+               "--ignore-installed", "-U", f"jupyterhub-pilot[{PIP_EXTRAS[role]}]"]
         if subprocess.run(pip).returncode != 0:
             print("❌ pip failed; nothing else was changed.")
             return 1

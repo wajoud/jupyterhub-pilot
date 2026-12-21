@@ -5,10 +5,10 @@ on:
     branches: [main]
 jobs:
   test:
-    runs-on: ubuntu-24.04  # ubuntu-latest (26.04) has no Python 3.9 build
+    runs-on: ubuntu-24.04
     strategy:
       matrix:
-        python-version: ["3.9", "3.13"]
+        python-version: ["3.11", "3.14"]  # the lowest supported and the newest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

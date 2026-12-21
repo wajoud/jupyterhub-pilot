@@ -40,8 +40,8 @@
 ### OS
 
 ```
-Ubuntu 22.04 LTS (or 24.04) on all instances
-Python 3.9+ — pre-installed on Ubuntu 22.04+
+Ubuntu 24.04 LTS (or 26.04) on all instances
+Python 3.11+ — pre-installed on Ubuntu 24.04+
 ```
 
 ### AWS Security Groups

@@ -67,6 +67,38 @@ def _differs(wanted: Optional[float], running: Any) -> bool:
     return abs(wanted - running) > 1
 
 
+_SAVED = "jupyterhub-pilot-saved"
+
+
+def redirect_saved(handler: BaseHandler, message: str) -> None:
+    """Post/Redirect/Get: after a save the page reloads with GET, so the browser's reload
+    does not send the form again. The banner rides in a signed one-time cookie, not the URL,
+    so a link cannot put its own text in an admin's "saved" banner."""
+    handler.set_secure_cookie(_SAVED, message, expires_days=None, path=handler.request.path, httponly=True)
+    handler.redirect(handler.request.path)
+
+
+def pop_saved(handler: BaseHandler) -> str:
+    """The banner a save left for this page, once."""
+    raw = handler.get_secure_cookie(_SAVED, max_age_days=1)
+    if not raw:
+        return ""
+    handler.clear_cookie(_SAVED, path=handler.request.path)
+    return raw.decode()
+
+
+def ram_warning(memory_max: Optional[str], ip: Optional[str], snapshots: Dict[str, Dict[str, Any]]) -> str:
+    """A note when a memory limit is above the worker's RAM (saved anyway: the worker may grow)."""
+    snap = next((s for s in snapshots.values() if ip and s.get("ip") == ip), None)
+    total = ((snap or {}).get("memory") or {}).get("total_mb")
+    if not memory_max or not total or _mb(memory_max) <= total:
+        return ""
+    return (
+        f" Note: {memory_max} is more than the worker's {_fmt_mb(total)} of RAM, "
+        "so the worker runs out of memory before this limit stops a notebook."
+    )
+
+
 def build_view(
     users: Iterable[Tuple[str, Dict[str, Any]]],
     groups: Iterable[Tuple[str, Any, int]],
@@ -192,7 +224,7 @@ class LimitsPageHandler(BaseHandler):
     @web.authenticated
     async def get(self) -> None:
         self._require_admin()
-        await self._render()
+        await self._render(message=pop_saved(self))
 
     @web.authenticated
     async def post(self) -> None:
@@ -209,7 +241,8 @@ class LimitsPageHandler(BaseHandler):
             if not self._worker_ip_for_group(team) or not self._save_team(team, values):
                 self.set_status(400)
                 return await self._render(error=f"{team or 'That'} is not a team with a worker.")
-            return await self._render(message=f"Team {team}: saved. Applies on each member's next server start.")
+            note = ram_warning(values["memory_max"], self._worker_ip_for_group(team), self._snapshots())
+            return redirect_saved(self, f"Team {team}: saved. Applies on each member's next server start.{note}")
 
         username = self.get_body_argument("username", "").strip()
         if not username:
@@ -217,6 +250,9 @@ class LimitsPageHandler(BaseHandler):
         terminals_off = self.get_body_argument("terminals_off", "") == "on"  # an unticked checkbox sends nothing
         if action == "clear" or (not any(values.values()) and not terminals_off):
             self.store.delete_user_limits(username)
-            return await self._render(message=f"{username}: back to team / default limits.")
+            return redirect_saved(self, f"{username}: back to team / default limits.")
         self.store.set_user_limits(username, values["memory_max"], values["cpu_quota"], terminals_off)
-        await self._render(message=f"{username}: saved. Applies on their next server start.")
+        teams = sorted(g for g in dict(self._hub_users()).get(username) or {} if self._worker_ip_for_group(g))
+        ip = self._worker_ip_for_group(teams[0]) if teams else None  # the spawner's choice: the first team by name
+        note = ram_warning(values["memory_max"], ip, self._snapshots())
+        redirect_saved(self, f"{username}: saved. Applies on their next server start.{note}")
